@@ -301,8 +301,8 @@ fn make_matrix(nout: usize, nin: usize, std: f64, rng: &mut Rng) -> Vec<Vec<Valu
 fn main() {
     let mut rng = Rng::new(42);
 
-    // Read dataset
-    let contents = fs::read_to_string("input.txt").expect("Could not read input.txt");
+    // Read dataset from parent directory
+    let contents = fs::read_to_string("../input.txt").expect("Could not read ../input.txt");
     let mut docs: Vec<String> = contents
         .lines()
         .map(|l| l.trim().to_string())

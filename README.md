@@ -6,6 +6,28 @@
 
 - **Python 3.x**: This code runs completely on pure Python. No external dependencies like PyTorch, NumPy, or TensorFlow are needed.
 
+## Quick Start (One-Liners)
+
+If you already have `input.txt` ready, here are the quickest ways to run each version:
+
+**Run the Python version:**
+```bash
+cd python
+time python micro-gpt.py
+```
+
+**Run the Rust version (Mono-CPU Standard):**
+```bash
+cd rust-mono
+rustc micro-gpt.rs -o micro-gpt-rust && time ./micro-gpt-rust
+```
+
+**Run the Rust version (Mono-CPU Optimized for Speed):**
+```bash
+cd rust-mono
+rustc -O micro-gpt.rs -o micro-gpt-rust-optimized && time ./micro-gpt-rust-optimized
+```
+
 ## Setup & Running
 
 It is incredibly simple to run. You just execute the Python script.
@@ -89,6 +111,26 @@ Change this value and run the script again to observe different output behaviors
 
 ## Under the Hood Highlights
 
-- **`Value` Class**: A tiny autograd engine implementation (lines 30-73). It builds a computation graph dynamically.
+### Python Version
+- **`Value` Class**: A tiny autograd engine implementation. It builds a computation graph dynamically.
 - **`gpt` Function**: Defines the full transformer architecture including RMSNorm, Multi-Head Self-Attention, and the MLP block.
 - **Adam Optimizer**: A manual loop calculating running averages of gradients and updating parameters to minimize the loss.
+
+### Rust Version (`micro-gpt.rs`)
+The Rust version is designed to be a 1:1 translation of the Python logic while remaining brutally dependency-free (not even utilizing Cargo).
+- **Custom PRNG (Random Number Generator)**: Implements its own random number generator (`Rng` struct based on a simple linear congruential generator) and Gaussian distribution algorithms since the `rand` crate is not used.
+- **Reference Counted Autograd Engine**: The `Value` struct uses `Rc<RefCell<ValueInner>>` to allow multiple nodes in the neural network to share ownership and safely mutate `data` and `grad` backward through the computation graph.
+- **Memory Management**: Vectors (`Vec`) are heavily used to mimic Python's dynamic lists while keeping the strict type safety of Rust.
+- **Optimization**: Compiling with the `-O` flag enables aggressive compiler optimizations, making the Rust version significantly faster than the pure Python implementation during training.
+
+## Performance Comparison
+
+Here are the benchmarking results running the model for `1000` steps on an average modern laptop:
+
+| Language & Compilation | Time |
+| :--- | :--- |
+| **Pure Python** (`python micro-gpt.py`) | ~186 seconds |
+| **Rust (Unoptimized)** (`rustc micro-gpt.rs`) | ~116 seconds |
+| **Rust (Optimized)** (`rustc -O micro-gpt.rs`) | ~39 seconds |
+
+*The optimized Rust version is nearly **5x faster** than the Python baseline without relying on any external C-bindings or libraries!*
