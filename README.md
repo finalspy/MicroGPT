@@ -28,6 +28,12 @@ cd rust-mono
 rustc -O micro-gpt.rs -o micro-gpt-rust-optimized && time ./micro-gpt-rust-optimized
 ```
 
+**Run the Rust version (Multi-CPU Optimized):**
+```bash
+cd rust-multi
+time cargo run --release
+```
+
 ## Setup & Running
 
 It is incredibly simple to run. You just execute the Python script.
@@ -127,10 +133,11 @@ The Rust version is designed to be a 1:1 translation of the Python logic while r
 
 Here are the benchmarking results running the model for `1000` steps on an average modern laptop:
 
-| Language & Compilation | Time |
-| :--- | :--- |
-| **Pure Python** (`python micro-gpt.py`) | ~186 seconds |
-| **Rust (Unoptimized)** (`rustc micro-gpt.rs`) | ~116 seconds |
-| **Rust (Optimized)** (`rustc -O micro-gpt.rs`) | ~39 seconds |
+| Language & Compilation | Total Docs Processed | Wall Time | Throughput |
+| :--- | :--- | :--- | :--- |
+| **Pure Python** (`python micro-gpt.py`) | 1000 docs | ~186 seconds | ~5 docs/sec |
+| **Rust (Unoptimized)** (`rustc micro-gpt.rs`) | 1000 docs | ~116 seconds | ~8 docs/sec |
+| **Rust (Optimized Mono-CPU)** (`rustc -O micro-gpt.rs`) | 1000 docs | ~39 seconds | ~25 docs/sec |
+| **Rust (Multi-CPU Lock-Free)** (`cargo run --release`) | **12,000 docs** | ~97 seconds | **~123 docs/sec** |
 
-*The optimized Rust version is nearly **5x faster** than the Python baseline without relying on any external C-bindings or libraries!*
+*Note: The Multi-CPU Rust version uses a true Lock-Free, Data-Parallel design. Instead of sharing a single PyTorch-like `Value` graph with expensive atomic locks, it spawns `N` perfectly independent neural network graph copies (one for each of your CPU cores). This achieves massive throughput scaling, processing a batch of documents in parallel rather than isolated tokens.*
