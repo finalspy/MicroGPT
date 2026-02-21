@@ -34,6 +34,12 @@ cd rust-multi
 time cargo run --release
 ```
 
+**Run the Rust version (Multi-CPU + SIMD/BLAS Optimized):**
+```bash
+cd rust-multi-opti
+time cargo run --release
+```
+
 ## Setup & Running
 
 It is incredibly simple to run. You just execute the Python script.
@@ -129,15 +135,21 @@ The Rust version is designed to be a 1:1 translation of the Python logic while r
 - **Memory Management**: Vectors (`Vec`) are heavily used to mimic Python's dynamic lists while keeping the strict type safety of Rust.
 - **Optimization**: Compiling with the `-O` flag enables aggressive compiler optimizations, making the Rust version significantly faster than the pure Python implementation during training.
 
+### Optimized Rust Versions (`rust-multi` and `rust-multi-opti`)
+To push the absolute mathematical limits of the CPU, this project includes two heavily refactored Cargo-based versions:
+- **`rust-multi` (Lock-Free Data Parallelism)**: Uses the `rayon` crate for multithreading. Instead of forcing all CPU cores to spin waiting for ATOMIC locks on a single shared `Value` graph, it spawns `N` perfectly independent neural network graph copies (one for each 12 of the CPU cores). This lock-free map-reduce gradient scaling processes parallel batches of documents simultaneously, boosting throughput astronomically.
+- **`rust-multi-opti` (Hardware Vectorization)**: The ultimate form of the codebase. It abandons the bloated scalar `Value` node-graph entirely, converting all `f64` mathematical operations down to memory-efficient `f32` precision. It introduces a `Tensor` struct built natively on `ndarray`. Finally, it utilizes a custom `build.rs` to reach directly into the OS user-space and manually invoke the C compiler linker against `libopenblas-dev`, forcing the CPU to aggressively map matrix multiplications onto high-speed AVX/SIMD vector pipelines rather than using generic branching math.
+
 ## Performance Comparison
 
-Here are the benchmarking results running the model for `1000` steps on an average modern laptop:
+Here are the benchmarking results running the model for `1000` steps on a standard modern laptop (*Intel Core i7-9850H 12-thread CPU @ 2.60GHz, 32GB RAM, NVIDIA GTX 1650 Max-Q, Linux SSD*):
 
 | Language & Compilation | Total Docs Processed | Wall Time | Throughput |
 | :--- | :--- | :--- | :--- |
 | **Pure Python** (`python micro-gpt.py`) | 1000 docs | ~186 seconds | ~5 docs/sec |
 | **Rust (Unoptimized)** (`rustc micro-gpt.rs`) | 1000 docs | ~116 seconds | ~8 docs/sec |
 | **Rust (Optimized Mono-CPU)** (`rustc -O micro-gpt.rs`) | 1000 docs | ~39 seconds | ~25 docs/sec |
-| **Rust (Multi-CPU Lock-Free)** (`cargo run --release`) | **12,000 docs** | ~97 seconds | **~123 docs/sec** |
+| **Rust (Multi-CPU Lock-Free)** (`cd rust-multi && cargo run --release`) | 12,000 docs | ~97 seconds | ~123 docs/sec |
+| **Rust (Multi-CPU + SIMD/BLAS)** (`cd rust-multi-opti && cargo run --release`) | **12,000 docs** | ~2.2 seconds | **~5,350 docs/sec** |
 
 *Note: The Multi-CPU Rust version uses a true Lock-Free, Data-Parallel design. Instead of sharing a single PyTorch-like `Value` graph with expensive atomic locks, it spawns `N` perfectly independent neural network graph copies (one for each of your CPU cores). This achieves massive throughput scaling, processing a batch of documents in parallel rather than isolated tokens.*

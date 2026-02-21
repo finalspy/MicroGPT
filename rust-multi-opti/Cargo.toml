@@ -1,0 +1,8 @@
+[package]
+name = "micro-gpt-multi"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ndarray = { version = "0.17.2", features = ["blas"] }
+rayon = "=1.10.0"
