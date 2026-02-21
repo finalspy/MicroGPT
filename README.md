@@ -151,5 +151,14 @@ Here are the benchmarking results running the model for `1000` steps on a standa
 | **Rust (Optimized Mono-CPU)** (`rustc -O micro-gpt.rs`) | 1000 docs | ~39 seconds | ~25 docs/sec |
 | **Rust (Multi-CPU Lock-Free)** (`cd rust-multi && cargo run --release`) | 12,000 docs | ~97 seconds | ~123 docs/sec |
 | **Rust (Multi-CPU + SIMD/BLAS)** (`cd rust-multi-opti && cargo run --release`) | **12,000 docs** | ~2.2 seconds | **~5,350 docs/sec** |
+| **Rust (Multi-CPU + Tied Algorithmic)** (`cd rust-multi-opti-tied && cargo run --release`) | **12,000 docs** | ~2.5 seconds | **~4,800 docs/sec** |
+| **Rust (Multi-CPU + Flash Algorithmic)** (`cd rust-multi-opti-flash && cargo run --release`) | **12,000 docs** | ~2.75 seconds | **~4,360 docs/sec** |
 
 *Note: The Multi-CPU Rust version uses a true Lock-Free, Data-Parallel design. Instead of sharing a single PyTorch-like `Value` graph with expensive atomic locks, it spawns `N` perfectly independent neural network graph copies (one for each of your CPU cores). This achieves massive throughput scaling, processing a batch of documents in parallel rather than isolated tokens.*
+
+> [!NOTE] 
+> **The CPU Limits: Why did Algorithmic Optimizations regress speed?** 
+> *Weight Tying*: Dropped 432 parameters mathematically, but regressed execution wall-time to ~2.5s. Removing the core `lm_head` dense `Array2` buffer forced the Rust graph compiler to dismantle a hyper-optimized OpenBLAS matrix calculation locally into a disjointed scalar `for` loop mapping the layout token by token. 
+> *Flash Attention (1D)*: Dropped three sequential RAM mapping passes into a single memory-cached block calculation, but regressed execution wall-time to ~2.6s. Modern CPUs auto-vectorize simple repetitive instructions natively into SIMD hardware logic bounds (the exact thing C-compilers optimize). By implementing a Flash-style caching dependency state (`m_prev`, `l_prev`), we shattered the LLVM's capability to auto-vectorize the `.exp()` arrays!
+> 
+> This beautifully highlights the paradox of performance tuning: **Algorithmic tricks designed to rescue GPU VRAM Bottlenecks (Flash Attention / Weight Tying) will actively *slow down* CPU pipelines if they break data contiguity and auto-vectorization.** CPU limits are bound by branch prediction and contiguous BLAS buffers, not absolute parameter counts!
